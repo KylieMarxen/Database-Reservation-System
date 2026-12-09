@@ -1,51 +1,82 @@
-use tableready;
 
 -- ==========================================
 -- The NULL Exceptions
--- Sprint 2 - KAN-15
--- Prevent Conflicting Active Reservations
+-- User Story 6: Prevent Double Bookings
 -- ==========================================
 
 USE tableready;
 
--- Run once, after checking for existing active conflicts
+-- The double-booking prevention constraint is
+-- installed by:
+-- setup/03_active_booking_constraint.sql
+--
+-- The unique constraint uq_active_reservation
+-- prevents multiple active reservations for
+-- the same table, date, and exact time.
+--
+-- Canceled reservations have active_booking = NULL,
+-- allowing their time slots to be rebooked.
 
-ALTER TABLE Reservation
-ADD COLUMN active_booking TINYINT
-GENERATED ALWAYS AS (
-    CASE
-        WHEN status = 'Booked' THEN 1
-        ELSE NULL
-    END
-) STORED;
 
-ALTER TABLE Reservation
-ADD CONSTRAINT uq_active_reservation
-UNIQUE (
+-- ==========================================
+-- 1. Verify the unique constraint exists
+-- ==========================================
+
+SHOW INDEX
+FROM Reservation
+WHERE Key_name = 'uq_active_reservation';
+
+
+-- ==========================================
+-- 2. View active reservations
+-- ==========================================
+
+SELECT
+    reservation_id,
     table_id,
     res_date,
     res_time,
+    status,
     active_booking
-);
+FROM Reservation
+WHERE status = 'Booked'
+ORDER BY res_date, res_time, table_id;
+
 
 -- ==========================================
--- The Null Exceptions 
--- Sprint 3, KAN-30
--- Task 6.1: Test Double-Booking Prevention 
--- ========================================== 
+-- 3. Check for conflicting active bookings
+-- ==========================================
 
--- Test 1: Positive Case 
--- Booking Table 2 on Nov 15 at 18:00
-INSERT INTO Reservation (customer_id, table_id, res_date, res_time, party_size, status)
-VALUES (3, 2, '2026-11-15', '18:00:00', 2, 'Booked');
+-- Expected result: 0 rows
 
--- Test 2: Negative Case 
--- Attempting to double-book Table 1 on Nov 13 at 19:00
-INSERT INTO Reservation (customer_id, table_id, res_date, res_time, party_size, status)
-VALUES (5, 1, '2026-11-13', '19:00:00', 2, 'Booked'); 
+SELECT
+    table_id,
+    res_date,
+    res_time,
+    COUNT(*) AS active_booking_count
+FROM Reservation
+WHERE status = 'Booked'
+GROUP BY
+    table_id,
+    res_date,
+    res_time
+HAVING COUNT(*) > 1;
 
--- Test 3: Edge Case
--- Attempting to book the same table at the same time, but marking it as 'Cancelled'
--- Because of the generated column, a cancelled booking should NOT block the slot 
-INSERT INTO Reservation (customer_id, table_id, res_date, res_time, party_size, status)
-VALUES (4, 1, '2026-11-13', '19:00:00', 2, 'Cancelled');
+
+-- ==========================================
+-- 4. Verify canceled reservations
+-- ==========================================
+
+-- Canceled reservations should have
+-- active_booking = NULL.
+
+SELECT
+    reservation_id,
+    table_id,
+    res_date,
+    res_time,
+    status,
+    active_booking
+FROM Reservation
+WHERE status = 'Cancelled'
+ORDER BY res_date, res_time;
