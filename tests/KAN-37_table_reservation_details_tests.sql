@@ -1,37 +1,102 @@
--- ------------------------------------------
--- TASK 8.2 - test and verify table reservation details (KAN-37)
--- ------------------------------------------
 
--- NEW TESTS for user story 8
+-- ==========================================
+-- The NULL Exceptions
+-- Sprint 4 - KAN-37
+-- Task 8.2: Test Table Reservation Details
+-- User Story 8: View Table Reservation Details
+-- ==========================================
 
--- user story 8: test 1 - details for an existing table and date, in time order
--- expected: 2 rows - 5 pm Lucia Caminos (party 2, Booked),
---                    7 pm Jason Duval (party 2, Booked)
-select * from vw_table_reservations
-where table_number = 1 and res_date = '2026-11-13'
-order by res_time;
+USE tableready;
 
--- user story 8: test 2 - change Jason Duval's reservation to 9 pm, party of 1
--- expected: 1 row affected
-update Reservation
-set res_time = '21:00:00', party_size = 1
-where reservation_id = 2;
+-- Prerequisite:
+-- Run features/us8_table_reservation_details.sql
+-- to create vw_table_reservations before testing.
+--
+-- Run against the original consolidated sample data.
 
--- user story 8: test 3 - the change shows up in the results
--- expected: 2 rows - 5 pm Lucia Caminos (party 2),
---                    9 pm Jason Duval (party 1)
-select * from vw_table_reservations
-where table_number = 1 and res_date = '2026-11-13'
-order by res_time;
+START TRANSACTION;
 
--- user story 8: test 4 - canceled reservation shows the correct status
--- expected: 1 row - 9 pm Jason Duval (party 3, Cancelled)
-select * from vw_table_reservations
-where table_number = 7 and res_date = '2026-11-14'
-order by res_time;
 
--- user story 8: test 5 - table with no reservations that day
--- expected: no rows (table 2 has nothing on nov 14)
-select * from vw_table_reservations
-where table_number = 2 and res_date = '2026-11-14'
-order by res_time;
+-- ==========================================
+-- TEST 1: View Existing Table Reservations
+-- ==========================================
+
+-- Table 1 on November 13, 2026
+-- Expected:
+-- 5 PM - Maria Lopez, party of 2, Booked
+-- 7 PM - James Carter, party of 2, Booked
+
+SELECT *
+FROM vw_table_reservations
+WHERE table_number = 1
+  AND res_date = '2026-11-13'
+ORDER BY res_time;
+
+
+-- ==========================================
+-- TEST 2: Update an Existing Reservation
+-- ==========================================
+
+-- Change James Carter's reservation
+-- from 7 PM to 9 PM and party size from 2 to 1.
+-- Expected: 1 row affected.
+
+UPDATE Reservation
+SET
+    res_time = '21:00:00',
+    party_size = 1
+WHERE reservation_id = 2
+  AND status = 'Booked';
+
+
+-- ==========================================
+-- TEST 3: Verify Updated Reservation Details
+-- ==========================================
+
+-- Expected:
+-- 5 PM - Maria Lopez, party of 2, Booked
+-- 9 PM - James Carter, party of 1, Booked
+
+SELECT *
+FROM vw_table_reservations
+WHERE table_number = 1
+  AND res_date = '2026-11-13'
+ORDER BY res_time;
+
+
+-- ==========================================
+-- TEST 4: Verify Canceled Reservation Status
+-- ==========================================
+
+-- Table 7 on November 14, 2026
+-- Expected:
+-- 9 PM - James Carter, party of 3, Cancelled
+
+SELECT *
+FROM vw_table_reservations
+WHERE table_number = 7
+  AND res_date = '2026-11-14'
+ORDER BY res_time;
+
+
+-- ==========================================
+-- TEST 5: Table With No Reservations
+-- ==========================================
+
+-- Table 2 on November 14, 2026
+-- Expected: 0 rows
+
+SELECT *
+FROM vw_table_reservations
+WHERE table_number = 2
+  AND res_date = '2026-11-14'
+ORDER BY res_time;
+
+
+-- ==========================================
+-- CLEANUP: Restore Original Data
+-- ==========================================
+
+ROLLBACK;
+
+-- All tests complete.
