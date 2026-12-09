@@ -3,7 +3,7 @@ Use tableready;
 
 SELECT reservation_id, res_date, status 
 FROM Reservation
-WHERE res_date IN ('2026 -11-12', '2026-11-13')
+WHERE res_date IN ('2026-11-12', '2026-11-13')
 ORDER BY res_date, reservation_id;
 
 -- Verify a date with no reservations
